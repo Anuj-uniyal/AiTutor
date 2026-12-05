@@ -7,6 +7,10 @@ import {
   isLocalInjectionAttempt,
   MAX_LOCAL_INPUT_CHARS
 } from '../src/utils/socraticLocalEngine.js';
+import {
+  generatePracticeProblem,
+  checkPracticeAnswer
+} from '../src/utils/practiceProblemBank.js';
 
 describe('TOPICS multi-concept registry', () => {
   it('provides at least 8 valid CS/DSA topics with complete graph, checkpoint, and 3D data', () => {
@@ -106,6 +110,34 @@ describe('evaluateLocalTopicTurn Socratic engine across non-API topics', () => {
       assert.equal(reveal.status, 'completed');
       assert.equal(reveal.kind, 'reveal');
       assert.equal(reveal.summary.label, 'Getting Started');
+    }
+  });
+});
+
+describe('practiceProblemBank dynamic per-topic generator and verifier', () => {
+  it('generates distinct, mathematically valid problems across all 8 topics and verifies answers safely', () => {
+    for (const topic of TOPICS) {
+      const p0 = generatePracticeProblem(topic.id, 0);
+      const p1 = generatePracticeProblem(topic.id, 1);
+      const p2 = generatePracticeProblem(topic.id, 2);
+
+      assert.notEqual(p0.id, p1.id);
+      assert.notEqual(p0.prompt, p1.prompt);
+      assert.equal(p0.difficulty, 'Easy');
+      assert.equal(p1.difficulty, 'Medium');
+      assert.equal(p2.difficulty, 'Hard');
+      assert.ok(p0.choices.includes(p0.expectedAnswer), `${topic.id} seed 0 missing answer in choices`);
+      assert.ok(p1.choices.includes(p1.expectedAnswer), `${topic.id} seed 1 missing answer in choices`);
+
+      const emptyCheck = checkPracticeAnswer(p0, '   ');
+      assert.equal(emptyCheck.correct, false);
+
+      const xssCheck = checkPracticeAnswer(p0, '<script>alert(1)</script>');
+      assert.equal(xssCheck.correct, false);
+      assert.equal(xssCheck.feedback.includes('<script>'), false);
+
+      const passCheck = checkPracticeAnswer(p0, p0.expectedAnswer);
+      assert.equal(passCheck.correct, true);
     }
   });
 });

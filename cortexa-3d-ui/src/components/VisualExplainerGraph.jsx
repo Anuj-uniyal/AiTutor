@@ -199,15 +199,15 @@ export default function VisualExplainerGraph({
                 {topic.decisionTree.root}
               </text>
 
-              <rect x="8" y="74" width="84" height="34" rx="8" fill="#ffffff" stroke="#818cf8" strokeWidth="1.5" />
-              <text x="50" y="89" textAnchor="middle" fontSize="9" fontWeight="700" fill="#312e81">
+              <rect x="6" y="74" width="80" height="34" rx="8" fill="#ffffff" stroke="#818cf8" strokeWidth="1.5" />
+              <text x="46" y="89" textAnchor="middle" fontSize="9" fontWeight="700" fill="#312e81">
                 {topic.decisionTree.leftTop}
               </text>
-              <text x="50" y="101" textAnchor="middle" fontSize="8.5" fontWeight="600" fill="#475569">
+              <text x="46" y="101" textAnchor="middle" fontSize="8.5" fontWeight="600" fill="#475569">
                 {topic.decisionTree.leftBottom}
               </text>
 
-              <rect x="96" y="74" width="68" height="34" rx="8" fill="#ecfdf5" stroke="#10b981" strokeWidth="1.5" />
+              <rect x="91" y="74" width="78" height="34" rx="8" fill="#ecfdf5" stroke="#10b981" strokeWidth="1.5" />
               <text x="130" y="89" textAnchor="middle" fontSize="9" fontWeight="700" fill="#065f46">
                 {topic.decisionTree.midTop}
               </text>
@@ -215,11 +215,11 @@ export default function VisualExplainerGraph({
                 {topic.decisionTree.midBottom}
               </text>
 
-              <rect x="168" y="74" width="84" height="34" rx="8" fill="#ecfeff" stroke="#06b6d4" strokeWidth="1.5" />
-              <text x="210" y="89" textAnchor="middle" fontSize="9" fontWeight="700" fill="#155e75">
+              <rect x="174" y="74" width="80" height="34" rx="8" fill="#ecfeff" stroke="#06b6d4" strokeWidth="1.5" />
+              <text x="214" y="89" textAnchor="middle" fontSize="9" fontWeight="700" fill="#155e75">
                 {topic.decisionTree.rightTop}
               </text>
-              <text x="210" y="101" textAnchor="middle" fontSize="8.5" fontWeight="600" fill="#475569">
+              <text x="214" y="101" textAnchor="middle" fontSize="8.5" fontWeight="600" fill="#475569">
                 {topic.decisionTree.rightBottom}
               </text>
             </svg>

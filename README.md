@@ -60,7 +60,7 @@ Open **http://localhost:5173/** to explore:
 - **Overview (`/`):** 3D crystalline centerpiece + filterable 8-concept catalog + workflow cards.
 - **Capabilities (`/capabilities`):** Topic-aware concept explorer, `Socratic` / `Voice AI` toggle, step simulator, and checkpoint bars (`C1–C5`).
 - **Graphs & Voice (`/graphs`):** Complexity scaling charts (`O(1)`, `O(log n)`, `O(V+E)`, `O(n log n)`), general branching trees (non-leaking prior to completion), and Speech Synthesis walkthroughs.
-- **Live 3D Tutor Lab (`/tutor`):** Enlarged interactive 3D slabs & floating concept nodes, node zoom inspector, Web Speech mic dictation & readout, live Socratic dialogue, and step-by-step **3D Trace Playback**.
+- **Live 3D Tutor Lab (`/tutor`):** Enlarged interactive 3D slabs & floating concept nodes, node zoom inspector, Web Speech mic dictation & readout, live Socratic dialogue, step-by-step **3D Trace Playback**, and a **Practice New Problems** column generating verified fresh exercises per topic (`Easy`/`Medium`/`Hard` + instant checker).
 
 ---
 

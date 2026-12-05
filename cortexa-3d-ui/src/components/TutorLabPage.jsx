@@ -4,6 +4,7 @@ import { CanvasErrorBoundary } from './CanvasErrorBoundary';
 import Scene3D from './Scene3D';
 import NodeInspectorCard from './NodeInspectorCard';
 import VisualExplainerGraph from './VisualExplainerGraph';
+import PracticeProblemsColumn from './PracticeProblemsColumn';
 import TutorHUD from './TutorHUD';
 import { TOPICS } from '../data/topics';
 
@@ -169,6 +170,7 @@ export default function TutorLabPage({
           </div>
         </div>
 
+        {/* Row 1: Enlarged 3D Interactive Stage + Socratic Tutor HUD */}
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           <div className="flex flex-col gap-4 lg:col-span-7">
             <div className="relative h-[380px] overflow-hidden rounded-3xl border border-indigo-200/80 bg-[radial-gradient(circle_at_30%_20%,rgba(124,58,237,0.12),transparent_48%),radial-gradient(circle_at_75%_60%,rgba(6,182,212,0.14),rgba(255,255,255,0.97)_74%)] shadow-lg shadow-indigo-950/5 lg:h-[460px]">
@@ -207,15 +209,6 @@ export default function TutorLabPage({
               onClear={resetCamera}
               ariaGroupLabel="Quick node focus"
             />
-
-            <VisualExplainerGraph
-              topicId={activeTopic.id}
-              traceSteps={traceSteps}
-              traceIdx={traceIdx}
-              onSelectTraceIdx={setTraceIdx}
-              onSpeakText={speakText}
-              speechSupported={speechSupported}
-            />
           </div>
 
           <div className="lg:col-span-5">
@@ -242,6 +235,27 @@ export default function TutorLabPage({
               speechSupported={speechSupported}
               inputRef={tutorInputRef}
               launchedHighlight={launchedHighlight}
+            />
+          </div>
+        </div>
+
+        {/* Row 2: Visual Graph Explainer + Dedicated Practice New Problems Column */}
+        <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="lg:col-span-6">
+            <VisualExplainerGraph
+              topicId={activeTopic.id}
+              traceSteps={traceSteps}
+              traceIdx={traceIdx}
+              onSelectTraceIdx={setTraceIdx}
+              onSpeakText={speakText}
+              speechSupported={speechSupported}
+            />
+          </div>
+          <div className="lg:col-span-6">
+            <PracticeProblemsColumn
+              topic={activeTopic}
+              onSpeakText={speakText}
+              speechSupported={speechSupported}
             />
           </div>
         </div>
