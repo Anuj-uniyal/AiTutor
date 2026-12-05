@@ -1,0 +1,22 @@
+{
+  "name": "binary-search-socratic-tutor",
+  "version": "1.0.0",
+  "description": "Binary Search Socratic Tutor — Teach, Don't Tell (AI judges and teaches; the application decides what is allowed)",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test tests/*.test.js",
+    "test:report": "node scripts/test-report.mjs",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "keywords": [
+    "binary-search",
+    "socratic-tutor",
+    "gemini",
+    "education"
+  ],
+  "license": "MIT"
+}

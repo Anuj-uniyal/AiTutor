@@ -1,0 +1,12 @@
+# Dependencies & runtime
+node_modules/
+.env
+.env.local
+.env.*.local
+.vercel
+
+# Logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

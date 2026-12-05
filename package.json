@@ -1,0 +1,14 @@
+{
+  "name": "cortexa-ai-tutor-workspace",
+  "private": true,
+  "version": "3.0.0",
+  "description": "CORTEXA — Interactive 3D Multi-Concept Socratic AI Tutor for DSA, Math & Core CS",
+  "scripts": {
+    "test": "npm --prefix binary-search-socratic-tutor test && npm --prefix cortexa-3d-ui test",
+    "test:backend": "npm --prefix binary-search-socratic-tutor test",
+    "test:ui": "npm --prefix cortexa-3d-ui test",
+    "dev:backend": "npm --prefix binary-search-socratic-tutor start",
+    "dev:ui": "npm --prefix cortexa-3d-ui run dev",
+    "build:ui": "npm --prefix cortexa-3d-ui run build"
+  }
+}
