@@ -10,7 +10,7 @@ import { postTutorEndpoint } from '../utils/tutorApiClient';
 
 const DEFAULT_PUBLIC_STATE = {
   turn: 0,
-  maxTurns: 3,
+  maxTurns: 4,
   hintsUsed: 0,
   maxHints: 2,
   clarificationUsed: false

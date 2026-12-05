@@ -7,10 +7,10 @@ const KIND_BADGE_MAP = {
   summary: { label: 'Summary', cls: 'bg-emerald-50 text-emerald-800 border-emerald-300' }
 };
 
-function badgeStyleForKind(kind, hintsUsed) {
+function badgeStyleForKind(kind, hintOrdinal) {
   if (kind === 'hint') {
     return {
-      label: hintsUsed <= 1 ? 'Hint 1' : 'Hint 2',
+      label: `Hint ${hintOrdinal <= 1 ? 1 : 2}`,
       cls: 'bg-indigo-50 text-indigo-800 border-indigo-300'
     };
   }
@@ -20,7 +20,9 @@ function badgeStyleForKind(kind, hintsUsed) {
 /**
  * Scrollable Socratic dialogue feed with speech readout buttons per tutor message.
  */
-export default function TutorMessageList({ messages, hintsUsed, speechSupported, onSpeakText }) {
+export default function TutorMessageList({ messages, speechSupported, onSpeakText }) {
+  let hintCount = 0;
+
   return (
     <div
       role="log"
@@ -28,7 +30,10 @@ export default function TutorMessageList({ messages, hintsUsed, speechSupported,
       className="flex max-h-[300px] min-h-[180px] flex-1 flex-col gap-2.5 overflow-y-auto pr-1 lg:max-h-[430px]"
     >
       {messages.map((msg, idx) => {
-        const badge = msg.sender === 'tutor' ? badgeStyleForKind(msg.kind, hintsUsed) : null;
+        if (msg.sender === 'tutor' && msg.kind === 'hint') {
+          hintCount += 1;
+        }
+        const badge = msg.sender === 'tutor' ? badgeStyleForKind(msg.kind, hintCount) : null;
         return (
           <article
             key={idx}

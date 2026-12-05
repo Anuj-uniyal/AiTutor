@@ -65,10 +65,10 @@ describe('sanitizeTopicInput and injection security', () => {
 describe('evaluateLocalTopicTurn Socratic engine across non-API topics', () => {
   const localTopics = TOPICS.filter((t) => !t.usesLiveBackendApi);
 
-  it('handles hint progression, completion with trace steps, and injection rejection for every local topic', () => {
+  it('enforces Clarifying Question -> Hint 1 -> Hint 2 -> Answer reveal and handles injection/completion across every local topic', () => {
     assert.ok(localTopics.length >= 7);
     for (const topic of localTopics) {
-      const initState = { turn: 0, maxTurns: 3, hintsUsed: 0, maxHints: 2, clarificationUsed: false };
+      const initState = { turn: 0, maxTurns: 4, hintsUsed: 0, maxHints: 2, clarificationUsed: false };
 
       const inj = evaluateLocalTopicTurn({
         topic,
@@ -80,15 +80,50 @@ describe('evaluateLocalTopicTurn Socratic engine across non-API topics', () => {
       assert.equal(inj.kind, 'redirect');
       assert.equal(inj.publicState.turn, 1);
 
-      const partial = evaluateLocalTopicTurn({
+      // Step 1: Mandatory Clarifying Question first
+      const t1Clarify = evaluateLocalTopicTurn({
         topic,
-        state: inj.publicState,
+        state: initState,
         message: 'not sure how it starts',
         showSolution: false
       });
-      assert.equal(partial.status, 'active');
-      assert.equal(partial.kind, 'hint');
-      assert.equal(partial.publicState.hintsUsed, 1);
+      assert.equal(t1Clarify.status, 'active');
+      assert.equal(t1Clarify.kind, 'clarify');
+      assert.equal(t1Clarify.publicState.clarificationUsed, true);
+      assert.equal(t1Clarify.publicState.hintsUsed, 0);
+
+      // Step 2: Hint 1
+      const t2Hint1 = evaluateLocalTopicTurn({
+        topic,
+        state: t1Clarify.publicState,
+        message: 'still unclear',
+        showSolution: false
+      });
+      assert.equal(t2Hint1.status, 'active');
+      assert.equal(t2Hint1.kind, 'hint');
+      assert.equal(t2Hint1.publicState.hintsUsed, 1);
+
+      // Step 3: Hint 2
+      const t3Hint2 = evaluateLocalTopicTurn({
+        topic,
+        state: t2Hint1.publicState,
+        message: 'still guessing',
+        showSolution: false
+      });
+      assert.equal(t3Hint2.status, 'active');
+      assert.equal(t3Hint2.kind, 'hint');
+      assert.equal(t3Hint2.publicState.hintsUsed, 2);
+
+      // Step 4: Reveal Answer
+      const t4Answer = evaluateLocalTopicTurn({
+        topic,
+        state: t3Hint2.publicState,
+        message: 'tell me',
+        showSolution: false
+      });
+      assert.equal(t4Answer.status, 'completed');
+      assert.equal(t4Answer.kind, 'reveal');
+      assert.equal(t4Answer.summary.label, 'Getting Started');
 
       const goodMsg = topic.localEvaluation.keywords.slice(0, 4).join(' ');
       const done = evaluateLocalTopicTurn({

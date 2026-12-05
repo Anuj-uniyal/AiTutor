@@ -183,10 +183,10 @@ describe('ai/guards', () => {
 
     const res = await evaluateTurnWithGuards({
       provider: lyingProvider,
-      state: run,
+      state: { ...run, turnsUsed: 1, clarificationUsed: true },
       inputKind: 'attempt',
       cleanMessage: CONCEPT_CARD.sampleAnswers.PARTIAL,
-      allowedActions: ['summary', 'clarify', 'hint', 'redirect']
+      allowedActions: ['summary', 'hint', 'redirect']
     });
     assert.equal(res.verdict.correctness, 'partial');
     assert.equal(res.verdict.action, 'hint');

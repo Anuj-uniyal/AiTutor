@@ -173,6 +173,23 @@ export function isNearDuplicateHint(hintText, hintsGiven = []) {
 }
 
 /**
+ * Chooses the next non-correct Socratic action permitted by `allowedActions`,
+ * preserving Clarifying Question -> Hint -> Reveal ordering.
+ *
+ * @param {string[]} allowedActions
+ * @returns {'clarify'|'hint'|'reveal'}
+ */
+function resolveFallbackAction(allowedActions) {
+  if (allowedActions.includes('clarify')) {
+    return 'clarify';
+  }
+  if (allowedActions.includes('hint')) {
+    return 'hint';
+  }
+  return 'reveal';
+}
+
+/**
  * Calls the AI provider (when needed) and runs all deterministic guards,
  * performing at most one regeneration on schema/leak/duplicate errors,
  * or switching to the rule-based fallback on provider failure.
@@ -250,16 +267,17 @@ export async function evaluateTurnWithGuards({
 
     // Deterministic sanity check: AI cannot mark 'correct' unless learner text covers index 5 and mid sequence 4->6->5
     if (verdict.correctness === 'correct' && !matchesCompleteTrace(cleanMessage)) {
+      const safeAction = resolveFallbackAction(allowedActions);
       verdict = {
         ...verdict,
         correctness: 'partial',
-        action: allowedActions.includes('hint') ? 'hint' : 'reveal',
+        action: safeAction,
         solutionExplanation:
-          allowedActions.includes('hint') ? null : PRACTICE_PROBLEM.referenceExplanation,
+          safeAction === 'reveal' ? PRACTICE_PROBLEM.referenceExplanation : null,
         nextStep:
-          allowedActions.includes('hint')
-            ? null
-            : 'Trace how low and high update after each middle index comparison.'
+          safeAction === 'reveal'
+            ? 'Trace how low and high update after each middle index comparison.'
+            : null
       };
     }
 
@@ -268,9 +286,7 @@ export async function evaluateTurnWithGuards({
       const safeAction =
         verdict.correctness === 'correct'
           ? 'summary'
-          : allowedActions.includes('hint')
-            ? 'hint'
-            : 'reveal';
+          : resolveFallbackAction(allowedActions);
       verdict = {
         ...verdict,
         action: safeAction,

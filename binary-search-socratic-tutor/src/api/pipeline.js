@@ -211,7 +211,7 @@ export function executeStart(deps = {}) {
     publicState: toPublicState(state),
     problem: getPublicProblem(),
     welcomeMessage:
-      'Explain how Binary Search finds 31 in the sorted array above, tracing the middle indices and boundary updates step by step. You have up to 3 turns.'
+      'Explain how Binary Search finds 31 in the sorted array above, tracing middle indices and boundary updates (up to 4 turns: clarifying question, Hint 1, Hint 2, then answer).'
   };
 }
 

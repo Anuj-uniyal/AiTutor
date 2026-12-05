@@ -6,7 +6,7 @@
 import crypto from 'node:crypto';
 import { CHECKPOINT_IDS } from '../content/conceptCard.js';
 
-export const MAX_TURNS = 3;
+export const MAX_TURNS = 4;
 export const MAX_HINTS = 2;
 export const MAX_CLARIFICATIONS = 1;
 

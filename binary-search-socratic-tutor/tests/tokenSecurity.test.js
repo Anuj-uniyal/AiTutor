@@ -123,7 +123,7 @@ describe('security/tokenSecurity', () => {
     });
     assert.equal(t1.status, 200);
     assert.equal(t1.data.publicState.turn, 1);
-    assert.equal(t1.data.publicState.maxTurns, 3);
+    assert.equal(t1.data.publicState.maxTurns, 4);
 
     // Complete via Show Solution
     const sol = await invokeServer(server, 'POST', '/api/solution', {

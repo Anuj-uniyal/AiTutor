@@ -89,7 +89,7 @@ export default function TutorHUD({
             </button>
           )}
           <div className="flex items-center gap-1" aria-hidden="true">
-            {[1, 2, 3].map((t) => (
+            {[1, 2, 3, 4].map((t) => (
               <span
                 key={t}
                 className={`flex h-7 w-7 items-center justify-center rounded-full border font-mono text-xs font-bold ${

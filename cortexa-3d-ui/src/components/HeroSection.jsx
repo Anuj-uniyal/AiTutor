@@ -16,8 +16,8 @@ const WORKFLOW_CARDS = [
   },
   {
     code: '02 · SOCRATIC ENGINE',
-    title: 'Guarded 3-Turn Reasoning',
-    desc: 'Receive misconception-aware hints and worked reference traces without premature spoiler leaks.',
+    title: 'Guarded 4-Step Reasoning',
+    desc: 'Clarifying question, Hint 1, Hint 2, and worked answer trace without premature spoiler leaks.',
     actionLabel: 'Explore Capabilities →',
     targetPage: 'capabilities'
   },

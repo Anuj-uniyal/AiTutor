@@ -103,9 +103,9 @@ describe('ai/providerFailure', () => {
       });
       assert.equal(t1.status, 200);
       assert.equal(t1.data.fallback, true);
-      assert.equal(t1.data.kind, 'hint');
+      assert.equal(t1.data.kind, 'clarify');
       assert.equal(t1.data.publicState.turn, 1);
-      assert.equal(t1.data.publicState.hintsUsed, 1);
+      assert.equal(t1.data.publicState.hintsUsed, 0);
       assert.equal(t1.raw.includes(FAKE_KEY), false);
 
       const t2 = await invokeServer(server, 'POST', '/api/turn', {
@@ -115,19 +115,29 @@ describe('ai/providerFailure', () => {
       assert.equal(t2.data.fallback, true);
       assert.equal(t2.data.kind, 'hint');
       assert.equal(t2.data.publicState.turn, 2);
-      assert.equal(t2.data.publicState.hintsUsed, 2);
+      assert.equal(t2.data.publicState.hintsUsed, 1);
       assert.equal(t2.raw.includes(FAKE_KEY), false);
 
       const t3 = await invokeServer(server, 'POST', '/api/turn', {
         stateToken: t2.data.stateToken,
-        message: 'Still stuck.'
+        message: 'Still stuck on boundaries.'
       });
       assert.equal(t3.data.fallback, true);
-      assert.equal(t3.data.kind, 'reveal');
-      assert.equal(t3.data.status, 'completed');
+      assert.equal(t3.data.kind, 'hint');
       assert.equal(t3.data.publicState.turn, 3);
-      assert.equal(t3.data.summary.label, 'Getting Started');
+      assert.equal(t3.data.publicState.hintsUsed, 2);
       assert.equal(t3.raw.includes(FAKE_KEY), false);
+
+      const t4 = await invokeServer(server, 'POST', '/api/turn', {
+        stateToken: t3.data.stateToken,
+        message: 'Still stuck.'
+      });
+      assert.equal(t4.data.fallback, true);
+      assert.equal(t4.data.kind, 'reveal');
+      assert.equal(t4.data.status, 'completed');
+      assert.equal(t4.data.publicState.turn, 4);
+      assert.equal(t4.data.summary.label, 'Getting Started');
+      assert.equal(t4.raw.includes(FAKE_KEY), false);
     });
   }
 });

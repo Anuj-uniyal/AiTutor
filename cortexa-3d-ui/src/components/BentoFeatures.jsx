@@ -229,7 +229,7 @@ export default function BentoFeatures({ activeTopicId, onSelectTopic, onLaunchTu
                   Step-by-Step Socratic &amp; Voice Tutor
                 </h2>
                 <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-                  3-turn guarded dialogue detects misconceptions on {topic.name} and responds cleanly over text or Web Speech Voice I/O.
+                  4-step guarded dialogue (Clarifying Question &rarr; Hint 1 &rarr; Hint 2 &rarr; Answer) detects misconceptions on {topic.name} and responds cleanly over text or Web Speech Voice I/O.
                 </p>
               </div>
 

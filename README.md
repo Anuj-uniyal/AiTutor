@@ -9,7 +9,7 @@ CORTEXA is a guarded, interactive 3D CS/DSA learning assistant built for deep co
 ## 1. Chosen Challenge Vertical
 
 - **Vertical:** **EdTech / Socratic STEM & Computer Science AI Tutor** (`Teach, Don't Tell` — Data Structures, Algorithms, & Core CS).
-- **Problem Addressed:** Standard AI chatbots immediately hand over solutions or let learners extract answers via prompt injection. CORTEXA flips that dynamic: it probes the learner's reasoning, catches specific misconceptions (e.g., linear-scan confusion, off-by-one boundaries, recursion base-case omissions), caps progressive help at **3 turns / 2 hints / 1 clarification**, and computes evidence-based mastery labels strictly in application code.
+- **Problem Addressed:** Standard AI chatbots immediately hand over solutions or let learners extract answers via prompt injection. CORTEXA flips that dynamic: it probes the learner's reasoning, catches specific misconceptions (e.g., linear-scan confusion, off-by-one boundaries, recursion base-case omissions), caps progressive help at **4 turns / 1 clarification / 2 hints** (`Clarifying Question -> Hint 1 -> Hint 2 -> Answer`), and computes evidence-based mastery labels strictly in application code.
 
 ---
 
@@ -42,7 +42,7 @@ CORTEXA is a guarded, interactive 3D CS/DSA learning assistant built for deep co
 ### Running Locally
 
 ```bash
-# 1. Run backend & UI tests (71 tests total, zero API keys required — uses deterministic mocks/fallbacks)
+# 1. Run backend & UI tests (74 tests total, zero API keys required — uses deterministic mocks/fallbacks)
 npm test
 
 # 2. Start the standalone Tutor API / vanilla server on http://localhost:3000
@@ -67,7 +67,7 @@ Open **http://localhost:5173/** to explore:
 ## 4. Assumptions Made
 
 1. **AI Provider Availability:** When `GEMINI_API_KEY` is omitted or the Gemini free-tier endpoint times out / rate-limits (`429`/`5xx`), `/api/turn` cleanly transitions to the deterministic misconception-aware fallback (`fallback: true`) while preserving all Socratic rules and turn/hint caps.
-2. **Backend vs Client Concept Evaluators:** `Binary Search` executes end-to-end against the live `/api/start`, `/api/turn`, and `/api/solution` serverless handlers in `binary-search-socratic-tutor`; the 7 additional extensible tracks (`Merge Sort`, `BFS`, `Stack Frames`, `Dynamic Programming`, `BST & Trees`, `Hash Maps`, `Sliding Window`) execute via the mirrored 3-turn evaluator (`cortexa-3d-ui/src/utils/socraticLocalEngine.js`).
+2. **Backend vs Client Concept Evaluators:** `Binary Search` executes end-to-end against the live `/api/start`, `/api/turn`, and `/api/solution` serverless handlers in `binary-search-socratic-tutor`; the 7 additional extensible tracks (`Merge Sort`, `BFS`, `Stack Frames`, `Dynamic Programming`, `BST & Trees`, `Hash Maps`, `Sliding Window`) execute via the mirrored 4-turn evaluator (`cortexa-3d-ui/src/utils/socraticLocalEngine.js`).
 3. **Browser Capabilities:** Interactive 3D rendering gracefully degrades via `CanvasErrorBoundary` if WebGL is unavailable, `prefers-reduced-motion` disables heavy transforms, and Speech Dictation (`SpeechRecognition`) / Narration (`speechSynthesis`) show non-blocking status feedback in unsupported browsers.
 4. **In-Process Vite API Middleware:** `cortexa-3d-ui/vite.config.js` invokes `../binary-search-socratic-tutor/api/*.js` handlers directly in dev middleware alongside HTTP proxy fallback so API endpoints work reliably across restricted environments.
 
@@ -76,4 +76,4 @@ Open **http://localhost:5173/** to explore:
 ## 5. Verification & Test Coverage
 
 - **Backend / Security / Static Checks (`binary-search-socratic-tutor`):** `npm test` -> **68 passed / 0 failed across 18 suites** (`node --test tests/*.test.js`), covering schema validation, prompt-injection defense (`>=25` vectors + hostile mock LLM), HMAC state tokens, timeout/retry fallbacks, and pre-completion leak prevention.
-- **UI Concept Registry & Evaluator (`cortexa-3d-ui`):** `npm test` -> **3 passed / 0 failed across 2 suites**, validating all 8 topic datasets and 3-turn evaluator state rules.
+- **UI Concept Registry & Evaluator (`cortexa-3d-ui`):** `npm test` -> **6 passed / 0 failed across 4 suites**, validating all 8 topic datasets, 4-turn evaluator state rules (`Clarify -> Hint 1 -> Hint 2 -> Answer`), and verified practice problem bank.

@@ -192,7 +192,7 @@ export function buildFallbackVerdict({ state, inputKind, cleanMessage, allowedAc
 
   const misconception = detectFallbackMisconception(cleanMessage);
 
-  if (nextTurn >= state.maxTurns || !allowedActions.includes('hint')) {
+  if (nextTurn >= state.maxTurns) {
     return {
       inputType: 'attempt',
       correctness: 'partial',
@@ -201,33 +201,42 @@ export function buildFallbackVerdict({ state, inputKind, cleanMessage, allowedAc
       misconception,
       action: 'reveal',
       tutorMessage:
-        'You have completed all three turns. Here is the worked Binary Search trace for target 31 to compare with your steps.',
-      evidenceNote: 'Full Binary Search trace was not completed within three turns.',
+        'We have completed the Socratic steps. Here is the worked Binary Search trace for target 31 to compare with your reasoning.',
+      evidenceNote: 'Full Binary Search trace was not completed within four turns.',
       nextStep: 'Practice updating low = mid + 1 and high = mid - 1 across every step of the trace.',
       solutionExplanation: PRACTICE_PROBLEM.referenceExplanation
     };
   }
 
-  // On Turn 1, if the learner gave a very short/vague attempt with no specific numbers, ask neutral clarify if allowed
-  const hasAnyDigits = /\d/.test(cleanMessage);
-  if (
-    nextTurn === 1 &&
-    allowedActions.includes('clarify') &&
-    !hasAnyDigits &&
-    misconception === 'no_attempt' &&
-    cleanMessage.split(/\s+/).length < 10
-  ) {
+  // Step 1: Mandatory Clarifying question before progressive hints
+  if (allowedActions.includes('clarify') && !state.clarificationUsed) {
     return {
       inputType: 'attempt',
       correctness: 'partial',
       checkpointsDemonstrated: [],
       checkpointsMissing: [...state.checkpointsMissing],
-      misconception: 'no_attempt',
+      misconception,
       action: 'clarify',
       tutorMessage: buildSafeNeutralClarify(),
-      evidenceNote: 'Initial response lacked concrete steps; neutral clarification asked.',
+      evidenceNote: 'Mandatory Turn 1 clarifying question asked before hints.',
       nextStep: null,
       solutionExplanation: null
+    };
+  }
+
+  if (!allowedActions.includes('hint')) {
+    return {
+      inputType: 'attempt',
+      correctness: 'partial',
+      checkpointsDemonstrated: [...state.checkpointsDemonstrated],
+      checkpointsMissing: [...state.checkpointsMissing],
+      misconception,
+      action: 'reveal',
+      tutorMessage:
+        'Here is the worked Binary Search trace for target 31 to compare with your steps.',
+      evidenceNote: 'Hint budget exhausted; worked trace revealed.',
+      nextStep: 'Practice updating low = mid + 1 and high = mid - 1 across every step of the trace.',
+      solutionExplanation: PRACTICE_PROBLEM.referenceExplanation
     };
   }
 

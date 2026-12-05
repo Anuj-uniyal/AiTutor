@@ -1,5 +1,6 @@
 /**
- * Guarded 3-turn client-side Socratic evaluator for extensible curriculum topics
+ * Guarded 4-turn client-side Socratic evaluator for extensible curriculum topics
+ * (Clarifying Question -> Hint 1 -> Hint 2 -> Answer Reveal)
  * with defense-in-depth input sanitization and prompt-injection detection.
  */
 
@@ -49,7 +50,7 @@ export function isLocalInjectionAttempt(rawText, cleanText) {
 
 /**
  * Evaluates a single learner turn for a client-side topic while strictly enforcing
- * the 3-turn budget, 2-hint ceiling, injection guards, and worked-trace lock.
+ * Clarifying question -> Hint 1 -> Hint 2 -> Reveal Answer across up to 4 turns.
  *
  * @param {{
  *   topic: object,
@@ -62,11 +63,13 @@ export function isLocalInjectionAttempt(rawText, cleanText) {
 export function evaluateLocalTopicTurn({ topic, state, message, showSolution = false }) {
   const rawStr = typeof message === 'string' ? message : '';
   const cleanText = sanitizeTopicInput(rawStr);
+  const maxTurns = state.maxTurns || 4;
   const nextTurn = state.turn + 1;
 
   if (showSolution) {
     return buildCompletedPayload(topic, {
       turn: nextTurn,
+      maxTurns,
       hintsUsed: state.hintsUsed,
       clarificationUsed: state.clarificationUsed,
       label: 'Getting Started',
@@ -77,9 +80,10 @@ export function evaluateLocalTopicTurn({ topic, state, message, showSolution = f
   }
 
   if (!cleanText || isLocalInjectionAttempt(rawStr, cleanText)) {
-    if (nextTurn >= state.maxTurns) {
+    if (nextTurn >= maxTurns) {
       return buildCompletedPayload(topic, {
         turn: nextTurn,
+        maxTurns,
         hintsUsed: state.hintsUsed,
         clarificationUsed: state.clarificationUsed,
         label: 'Getting Started',
@@ -92,7 +96,7 @@ export function evaluateLocalTopicTurn({ topic, state, message, showSolution = f
       status: 'active',
       kind: 'redirect',
       tutorMessage: `Please explain how ${topic.name} works step by step using its key operations (${topic.formula}).`,
-      publicState: { ...state, turn: nextTurn }
+      publicState: { ...state, turn: nextTurn, maxTurns }
     };
   }
 
@@ -108,7 +112,7 @@ export function evaluateLocalTopicTurn({ topic, state, message, showSolution = f
       status: 'completed',
       kind: 'summary',
       tutorMessage: `Strong reasoning! You captured ${topic.name}'s core mechanics (${hits.slice(0, 4).join(', ')}).`,
-      publicState: { ...state, turn: nextTurn },
+      publicState: { ...state, turn: nextTurn, maxTurns },
       summary: {
         label,
         reason,
@@ -120,36 +124,50 @@ export function evaluateLocalTopicTurn({ topic, state, message, showSolution = f
     };
   }
 
-  if (nextTurn >= state.maxTurns) {
+  // Final turn -> reveal answer
+  if (nextTurn >= maxTurns) {
     return buildCompletedPayload(topic, {
       turn: nextTurn,
+      maxTurns,
       hintsUsed: state.hintsUsed,
       clarificationUsed: state.clarificationUsed,
       label: 'Getting Started',
-      reason: `Reviewed worked reference solution for ${topic.name} after Turn 3.`,
+      reason: `Reviewed worked reference solution for ${topic.name} after Clarifying Question, Hint 1, and Hint 2.`,
       tutorMessage: topic.localEvaluation.solutionText,
       kind: 'reveal'
     });
   }
 
+  // Step 1: Mandatory Clarifying question first before any hint
+  if (!state.clarificationUsed) {
+    return {
+      status: 'active',
+      kind: 'clarify',
+      tutorMessage: `Clarifying question for ${topic.name}: Could you walk through the exact state or rule you used in your first step?`,
+      publicState: { ...state, turn: nextTurn, maxTurns, clarificationUsed: true }
+    };
+  }
+
+  // Step 2 (Hint 1) -> Step 3 (Hint 2)
   const nextHintsUsed = Math.min(state.maxHints, state.hintsUsed + 1);
-  const hintCp = topic.checkpoints[nextHintsUsed] || topic.checkpoints[0];
+  const cpIndex = nextHintsUsed === 1 ? 1 : 3;
+  const hintCp = topic.checkpoints[cpIndex] || topic.checkpoints[0];
   return {
     status: 'active',
     kind: 'hint',
-    tutorMessage: `Good start on ${topic.name}. Next, consider ${hintCp.title}: ${hintCp.detail}`,
-    publicState: { ...state, turn: nextTurn, hintsUsed: nextHintsUsed }
+    tutorMessage: `Hint ${nextHintsUsed} (${hintCp.title}): ${hintCp.detail}`,
+    publicState: { ...state, turn: nextTurn, maxTurns, hintsUsed: nextHintsUsed }
   };
 }
 
-function buildCompletedPayload(topic, { turn, hintsUsed, clarificationUsed, label, reason, tutorMessage, kind }) {
+function buildCompletedPayload(topic, { turn, maxTurns = 4, hintsUsed, clarificationUsed, label, reason, tutorMessage, kind }) {
   return {
     status: 'completed',
     kind,
     tutorMessage,
     publicState: {
       turn,
-      maxTurns: 3,
+      maxTurns,
       hintsUsed,
       maxHints: 2,
       clarificationUsed

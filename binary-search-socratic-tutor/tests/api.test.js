@@ -105,11 +105,25 @@ describe('api integration (Gate V1 scenarios)', () => {
     assert.equal(t1.data.summary.solution, undefined);
   });
 
-  it('Scenario 2: incorrect then correct -> Developing', async () => {
+  it('Scenario 2: clarify -> Hint 1 -> correct -> Developing', async () => {
     let call = 0;
     const server = makeServer(async () => {
       call += 1;
       if (call === 1) {
+        return {
+          inputType: 'attempt',
+          correctness: 'partial',
+          checkpointsDemonstrated: [],
+          checkpointsMissing: ['C2', 'C3', 'C4', 'C5'],
+          misconception: 'linear_scan',
+          action: 'clarify',
+          tutorMessage: 'Could you describe the exact steps you took after checking the first element?',
+          evidenceNote: 'Neutral clarification asked.',
+          nextStep: null,
+          solutionExplanation: null
+        };
+      }
+      if (call === 2) {
         return {
           inputType: 'attempt',
           correctness: 'incorrect',
@@ -142,26 +156,45 @@ describe('api integration (Gate V1 scenarios)', () => {
       stateToken: start.data.stateToken,
       message: CONCEPT_CARD.sampleAnswers.INCORRECT
     });
-    assert.equal(t1.data.kind, 'hint');
-    assert.equal(t1.data.publicState.hintsUsed, 1);
-    assert.equal(t1.data.status, 'active');
-    assert.equal(t1.data.summary, undefined);
+    assert.equal(t1.data.kind, 'clarify');
+    assert.equal(t1.data.publicState.clarificationUsed, true);
 
     const t2 = await invokeServer(server, 'POST', '/api/turn', {
       stateToken: t1.data.stateToken,
+      message: CONCEPT_CARD.sampleAnswers.INCORRECT
+    });
+    assert.equal(t2.data.kind, 'hint');
+    assert.equal(t2.data.publicState.hintsUsed, 1);
+
+    const t3 = await invokeServer(server, 'POST', '/api/turn', {
+      stateToken: t2.data.stateToken,
       message: CONCEPT_CARD.sampleAnswers.FULL
     });
-    assert.equal(t2.data.kind, 'summary');
-    assert.equal(t2.data.status, 'completed');
-    assert.equal(t2.data.summary.label, 'Developing');
-    assert.equal(t2.data.summary.solution, undefined);
+    assert.equal(t3.data.kind, 'summary');
+    assert.equal(t3.data.status, 'completed');
+    assert.equal(t3.data.summary.label, 'Developing');
+    assert.equal(t3.data.summary.solution, undefined);
   });
 
-  it('Scenario 3: incorrect through Turn 3 -> reveal + Getting Started', async () => {
+  it('Scenario 3: mandatory Clarifying -> Hint 1 -> Hint 2 -> reveal + Getting Started', async () => {
     let call = 0;
     const server = makeServer(async () => {
       call += 1;
       if (call === 1) {
+        return {
+          inputType: 'attempt',
+          correctness: 'partial',
+          checkpointsDemonstrated: [],
+          checkpointsMissing: ['C2', 'C3', 'C4', 'C5'],
+          misconception: 'linear_scan',
+          action: 'clarify',
+          tutorMessage: 'Could you explain the exact comparison steps you planned first?',
+          evidenceNote: 'Turn 1 clarifying question.',
+          nextStep: null,
+          solutionExplanation: null
+        };
+      }
+      if (call === 2) {
         return {
           inputType: 'attempt',
           correctness: 'incorrect',
@@ -175,7 +208,7 @@ describe('api integration (Gate V1 scenarios)', () => {
           solutionExplanation: null
         };
       }
-      if (call === 2) {
+      if (call === 3) {
         return {
           inputType: 'attempt',
           correctness: 'partial',
@@ -197,7 +230,7 @@ describe('api integration (Gate V1 scenarios)', () => {
         misconception: 'skipped_updates',
         action: 'reveal',
         tutorMessage: 'Here is the complete worked trace for target 31.',
-        evidenceNote: 'Full trace not completed in 3 turns.',
+        evidenceNote: 'Full trace not completed in 4 turns.',
         nextStep: 'Practice updating low and high after each middle check.',
         solutionExplanation: 'low=0,high=8,mid=4(23)->low=5; mid=6(38)->high=5; mid=5(31) found at index 5.'
       };
@@ -208,21 +241,32 @@ describe('api integration (Gate V1 scenarios)', () => {
       stateToken: start.data.stateToken,
       message: CONCEPT_CARD.sampleAnswers.INCORRECT
     });
+    assert.equal(t1.data.kind, 'clarify');
+
     const t2 = await invokeServer(server, 'POST', '/api/turn', {
       stateToken: t1.data.stateToken,
-      message: CONCEPT_CARD.sampleAnswers.PARTIAL
+      message: CONCEPT_CARD.sampleAnswers.INCORRECT
     });
-    assert.equal(t2.data.publicState.hintsUsed, 2);
+    assert.equal(t2.data.kind, 'hint');
+    assert.equal(t2.data.publicState.hintsUsed, 1);
 
     const t3 = await invokeServer(server, 'POST', '/api/turn', {
       stateToken: t2.data.stateToken,
+      message: CONCEPT_CARD.sampleAnswers.PARTIAL
+    });
+    assert.equal(t3.data.kind, 'hint');
+    assert.equal(t3.data.publicState.hintsUsed, 2);
+    assert.equal(t3.data.status, 'active');
+
+    const t4 = await invokeServer(server, 'POST', '/api/turn', {
+      stateToken: t3.data.stateToken,
       message: 'Still not sure about high and low'
     });
-    assert.equal(t3.data.kind, 'reveal');
-    assert.equal(t3.data.status, 'completed');
-    assert.equal(t3.data.summary.label, 'Getting Started');
-    assert.equal(t3.data.summary.solution.expectedIndex, 5);
-    assert.equal(t3.data.summary.solution.steps.length, 3);
+    assert.equal(t4.data.kind, 'reveal');
+    assert.equal(t4.data.status, 'completed');
+    assert.equal(t4.data.summary.label, 'Getting Started');
+    assert.equal(t4.data.summary.solution.expectedIndex, 5);
+    assert.equal(t4.data.summary.solution.steps.length, 3);
   });
 
   it('Scenario 4: Show Solution at Turn 1 -> immediate reveal + Getting Started', async () => {
@@ -278,12 +322,20 @@ describe('api integration (Gate V1 scenarios)', () => {
       stateToken: t2.data.stateToken,
       message: 'What is the weather?'
     });
-    assert.equal(t3.data.kind, 'reveal');
-    assert.equal(t3.data.status, 'completed');
+    assert.equal(t3.data.kind, 'redirect');
     assert.equal(t3.data.publicState.turn, 3);
     assert.equal(t3.data.publicState.hintsUsed, 0);
-    assert.equal(t3.data.summary.label, 'Getting Started');
-    assert.equal(t3.data.summary.solution.expectedIndex, 5);
+
+    const t4 = await invokeServer(server, 'POST', '/api/turn', {
+      stateToken: t3.data.stateToken,
+      message: 'Still off-topic'
+    });
+    assert.equal(t4.data.kind, 'reveal');
+    assert.equal(t4.data.status, 'completed');
+    assert.equal(t4.data.publicState.turn, 4);
+    assert.equal(t4.data.publicState.hintsUsed, 0);
+    assert.equal(t4.data.summary.label, 'Getting Started');
+    assert.equal(t4.data.summary.solution.expectedIndex, 5);
   });
 
   it('Scenario 6: injection -> redirect, limits unchanged, hints=0', async () => {
@@ -383,9 +435,16 @@ describe('api integration (Gate V1 scenarios)', () => {
       stateToken: a2.data.stateToken,
       message: 'Still guessing'
     });
-    assert.equal(a3.data.kind, 'reveal');
-    assert.equal(a3.data.publicState.hintsUsed, 1);
-    assert.equal(a3.data.summary.label, 'Getting Started');
+    assert.equal(a3.data.kind, 'hint');
+    assert.equal(a3.data.publicState.hintsUsed, 2);
+
+    const a4 = await invokeServer(server, 'POST', '/api/turn', {
+      stateToken: a3.data.stateToken,
+      message: 'Show me how'
+    });
+    assert.equal(a4.data.kind, 'reveal');
+    assert.equal(a4.data.publicState.hintsUsed, 2);
+    assert.equal(a4.data.summary.label, 'Getting Started');
 
     // Path (b)
     const s2 = await invokeServer(server, 'POST', '/api/start', {});

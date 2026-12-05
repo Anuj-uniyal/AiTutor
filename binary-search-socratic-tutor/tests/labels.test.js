@@ -43,18 +43,26 @@ describe('engine/labels', () => {
       correctness: 'incorrect',
       checkpointsDemonstrated: [],
       misconception: 'linear_scan',
+      action: 'clarify',
+      tutorMessage: 'Clarifying question'
+    });
+    const t2 = applyTurn(t1.state, 'attempt', {
+      inputType: 'attempt',
+      correctness: 'incorrect',
+      checkpointsDemonstrated: [],
+      misconception: 'linear_scan',
       action: 'hint',
       tutorMessage: 'Hint 1'
     });
-    const t2 = applyTurn(t1.state, 'attempt', {
+    const t3 = applyTurn(t2.state, 'attempt', {
       inputType: 'attempt',
       correctness: 'correct',
       checkpointsDemonstrated: ['C2', 'C3', 'C4', 'C5'],
       action: 'summary',
       tutorMessage: 'Correct!'
     });
-    assert.equal(deriveLabel(t2.state), UNDERSTANDING_LABELS.DEVELOPING);
-    const summary = buildSummary(t2.state, { nextStep: null });
+    assert.equal(deriveLabel(t3.state), UNDERSTANDING_LABELS.DEVELOPING);
+    const summary = buildSummary(t3.state, { nextStep: null });
     assert.equal(summary.label, 'Developing');
     assert.ok(summary.nextStep.length > 10);
     assert.equal(summary.solution, undefined);

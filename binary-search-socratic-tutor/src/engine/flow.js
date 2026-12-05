@@ -50,26 +50,26 @@ export function decideAllowedActions(state, inputKind) {
 
   const allowed = ['summary'];
 
-  // Clarifying question is permitted ONLY on Turn 1 and at most once per run.
-  if (nextTurn === 1 && !state.clarificationUsed) {
+  // Mandatory Step 1: Clarifying question must precede any progressive hints.
+  if (!state.clarificationUsed) {
     allowed.push('clarify');
+    allowed.push('redirect');
+    return allowed;
   }
 
-  // If clarification was used in Turn 1, at most Hint 1 may be given in the whole run.
-  const canGiveHint =
-    state.hintsUsed < MAX_HINTS && !(state.clarificationUsed && state.hintsUsed >= 1);
-  if (canGiveHint) {
+  // Step 2 & 3: Issue Hint 1 then Hint 2 after clarification has been completed.
+  if (state.hintsUsed < MAX_HINTS) {
     allowed.push('hint');
   }
 
-  // AI may determine an attempt is actually off-topic on Turn 1 or Turn 2.
+  // AI may determine an attempt is off-topic prior to final turn.
   allowed.push('redirect');
 
   return allowed;
 }
 
 /**
- * Returns the 1-based hint number (1 or 2) that would be issued next, or null if capped.
+ * Returns the 1-based hint number (1 or 2) that would be issued next, or null if clarify/terminal comes first.
  * @param {Readonly<object>} state
  * @returns {1 | 2 | null}
  */
@@ -80,10 +80,10 @@ export function nextHintNumber(state) {
   if (state.turnsUsed + 1 >= MAX_TURNS) {
     return null;
   }
-  if (state.hintsUsed >= MAX_HINTS) {
+  if (!state.clarificationUsed) {
     return null;
   }
-  if (state.clarificationUsed && state.hintsUsed >= 1) {
+  if (state.hintsUsed >= MAX_HINTS) {
     return null;
   }
   return /** @type {1 | 2} */ (state.hintsUsed + 1);
@@ -148,12 +148,16 @@ export function applyTurn(state, inputKind, aiVerdict = {}, learnerExcerpt = '')
         overrideReason = `turn ${MAX_TURNS} non-correct attempt forces reveal (AI requested ${requestedAction})`;
       }
     } else {
-      // Turn 1 or Turn 2, non-correct attempt
+      // Clarify -> Hint 1 -> Hint 2 progression prior to terminal turn
       const permittedNonTerminal = new Set(['clarify', 'hint'].filter((a) => allowedActions.includes(a)));
       if (permittedNonTerminal.has(requestedAction)) {
         appliedAction = requestedAction;
       } else {
-        appliedAction = allowedActions.includes('hint') ? 'hint' : 'reveal';
+        appliedAction = allowedActions.includes('clarify')
+          ? 'clarify'
+          : allowedActions.includes('hint')
+            ? 'hint'
+            : 'reveal';
         overrideReason = `AI requested disallowed action '${requestedAction}' for turn ${nextTurn} non-correct attempt; applied '${appliedAction}'`;
       }
     }
