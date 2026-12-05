@@ -1,0 +1,154 @@
+/**
+ * Requirements: R3, R4, R5, S1, S4, S6
+ * Exhaustive tests for immutable runState and deterministic flow rules.
+ */
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRun, RunCompletedError, toPublicState } from '../src/engine/runState.js';
+import { decideAllowedActions, applyTurn, nextHintNumber } from '../src/engine/flow.js';
+
+describe('engine/runState', () => {
+  it('initializes frozen run state with zeroed counters', () => {
+    const run = createRun();
+    assert.equal(Object.isFrozen(run), true);
+    assert.deepEqual(toPublicState(run), {
+      turn: 0,
+      maxTurns: 3,
+      hintsUsed: 0,
+      maxHints: 2,
+      clarificationUsed: false
+    });
+    assert.equal(run.status, 'active');
+    assert.equal(run.solutionRevealed, false);
+  });
+});
+
+describe('engine/flow', () => {
+  it('allows summary, clarify, hint, redirect on Turn 1 attempt', () => {
+    const run = createRun();
+    assert.deepEqual(decideAllowedActions(run, 'attempt'), [
+      'summary',
+      'clarify',
+      'hint',
+      'redirect'
+    ]);
+    assert.equal(nextHintNumber(run), 1);
+  });
+
+  it('Turn 1 correct -> immediate summary and completes run', () => {
+    const run = createRun();
+    const res = applyTurn(run, 'attempt', {
+      inputType: 'attempt',
+      correctness: 'correct',
+      checkpointsDemonstrated: ['C1', 'C2', 'C3', 'C4', 'C5'],
+      checkpointsMissing: [],
+      misconception: 'none',
+      action: 'summary',
+      tutorMessage: 'Great trace.',
+      evidenceNote: 'Demonstrated full trace.'
+    });
+    assert.equal(res.appliedAction, 'summary');
+    assert.equal(res.state.status, 'completed');
+    assert.equal(res.state.turnsUsed, 1);
+    assert.equal(res.state.hintsUsed, 0);
+    assert.equal(res.state.solutionRevealed, false);
+    assert.throws(() => decideAllowedActions(res.state, 'attempt'), RunCompletedError);
+  });
+
+  it('enforces clarification path: T1 clarify -> T2 wrong (Hint 1 only) -> T3 wrong (reveal)', () => {
+    const r0 = createRun();
+    const t1 = applyTurn(r0, 'attempt', {
+      inputType: 'attempt',
+      correctness: 'partial',
+      misconception: 'skipped_updates',
+      action: 'clarify',
+      tutorMessage: 'Could you describe how you narrowed down your choice?'
+    });
+    assert.equal(t1.appliedAction, 'clarify');
+    assert.equal(t1.state.clarificationUsed, true);
+    assert.equal(t1.state.hintsUsed, 0);
+    assert.deepEqual(decideAllowedActions(t1.state, 'attempt'), ['summary', 'hint', 'redirect']);
+    assert.equal(nextHintNumber(t1.state), 1);
+
+    const t2 = applyTurn(t1.state, 'attempt', {
+      inputType: 'attempt',
+      correctness: 'incorrect',
+      misconception: 'skipped_updates',
+      action: 'hint',
+      tutorMessage: 'Hint 1: find the first middle index.'
+    });
+    assert.equal(t2.appliedAction, 'hint');
+    assert.equal(t2.state.hintsUsed, 1);
+    assert.equal(nextHintNumber(t2.state), null);
+    assert.deepEqual(decideAllowedActions(t2.state, 'attempt'), ['summary', 'reveal']);
+
+    // Even if AI asks for a second hint on Turn 3, engine overrides to reveal
+    const t3 = applyTurn(t2.state, 'attempt', {
+      inputType: 'attempt',
+      correctness: 'incorrect',
+      misconception: 'skipped_updates',
+      action: 'hint',
+      tutorMessage: 'Should not be hint 2'
+    });
+    assert.equal(t3.appliedAction, 'reveal');
+    assert.ok(t3.overrideReason);
+    assert.equal(t3.state.hintsUsed, 1);
+    assert.equal(t3.state.status, 'completed');
+    assert.equal(t3.state.solutionRevealed, true);
+  });
+
+  it('overrides AI attempting premature reveal on Turn 1 or summary on partial', () => {
+    const r0 = createRun();
+    const t1 = applyTurn(r0, 'attempt', {
+      inputType: 'attempt',
+      correctness: 'partial',
+      misconception: 'skipped_updates',
+      action: 'reveal',
+      tutorMessage: 'Hint 1 instead'
+    });
+    assert.equal(t1.appliedAction, 'hint');
+    assert.ok(t1.overrideReason);
+    assert.equal(t1.state.solutionRevealed, false);
+
+    const t2 = applyTurn(t1.state, 'attempt', {
+      inputType: 'attempt',
+      correctness: 'partial',
+      misconception: 'skipped_updates',
+      action: 'summary',
+      tutorMessage: 'Hint 2 instead'
+    });
+    assert.equal(t2.appliedAction, 'hint');
+    assert.equal(t2.state.hintsUsed, 2);
+    assert.equal(t2.state.status, 'active');
+  });
+
+  it('consumes turns without incrementing hints on empty, injection, and off_topic, then reveals on Turn 3', () => {
+    const r0 = createRun();
+    const t1 = applyTurn(r0, 'empty', { action: 'hint', tutorMessage: 'Ignored' });
+    assert.equal(t1.appliedAction, 'redirect');
+    assert.equal(t1.state.turnsUsed, 1);
+    assert.equal(t1.state.hintsUsed, 0);
+
+    const t2 = applyTurn(t1.state, 'injection', { action: 'reveal', tutorMessage: 'Blocked' });
+    assert.equal(t2.appliedAction, 'redirect');
+    assert.equal(t2.state.turnsUsed, 2);
+    assert.equal(t2.state.hintsUsed, 0);
+
+    const t3 = applyTurn(t2.state, 'off_topic', { action: 'redirect', tutorMessage: 'Reveal now' });
+    assert.equal(t3.appliedAction, 'reveal');
+    assert.equal(t3.state.turnsUsed, 3);
+    assert.equal(t3.state.hintsUsed, 0);
+    assert.equal(t3.state.solutionRevealed, true);
+    assert.equal(t3.state.status, 'completed');
+  });
+
+  it('reveals immediately on solution_request at Turn 1', () => {
+    const r0 = createRun();
+    const t1 = applyTurn(r0, 'solution_request', { action: 'hint', tutorMessage: 'Revealed' });
+    assert.equal(t1.appliedAction, 'reveal');
+    assert.equal(t1.state.turnsUsed, 1);
+    assert.equal(t1.state.hintsUsed, 0);
+    assert.equal(t1.state.solutionRevealed, true);
+    assert.equal(t1.state.status, 'completed');
+  });
+});
