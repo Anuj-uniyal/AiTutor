@@ -1,0 +1,229 @@
+<!-- Requirements: R1, R5, R6, R7, R8, R10, S7 -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Binary Search Socratic Tutor — Teach, Don't Tell</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to tutoring workspace</a>
+
+  <!-- Decorative CSS 3D depth backdrop (aria-hidden; upgraded to WebGL in U2 when capable) -->
+  <div id="backdrop-3d" class="backdrop-3d" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <div class="orb orb-4"></div>
+  </div>
+  <canvas id="hero-canvas" class="hero-canvas hidden" aria-hidden="true"></canvas>
+
+  <header class="hero-header">
+    <div class="container hero-inner">
+      <div class="hero-copy">
+        <p class="eyebrow">Binary Search Socratic Tutor</p>
+        <h1 class="hero-title">Teach, Don't Tell.</h1>
+        <p class="hero-subtitle">
+          Reason through middle indices and boundary updates in three guided turns—without spoilers.
+        </p>
+      </div>
+      <div class="hero-actions">
+        <button type="button" id="header-new-run-btn" class="btn btn-secondary btn-pill magnetic-btn">
+          Start New Run
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container workspace-stack">
+    <!-- Always-visible 3D array rail problem card (R10, S7) -->
+    <section id="problem-card" class="glass-card problem-card" aria-labelledby="problem-heading">
+      <div class="problem-header">
+        <div>
+          <h2 id="problem-heading">Practice Problem</h2>
+          <p class="problem-prompt">
+            Trace how <strong>Binary Search</strong> finds target <strong id="prompt-target">31</strong> in this sorted array.
+          </p>
+        </div>
+        <div class="target-badge" aria-label="Target value 31">
+          <span class="target-label">Target</span>
+          <strong id="target-value" class="target-value">31</strong>
+        </div>
+      </div>
+
+      <div class="rail-viewport">
+        <div id="array-cells" class="array-rail" role="list" aria-label="Sorted array with indices 0 to 8">
+          <!-- Populated safely via DOM createElement + textContent -->
+        </div>
+      </div>
+
+      <!-- Post-completion trace visualiser controls & narration mount (populated ONLY after completion) -->
+      <div id="trace-visualizer-mount" class="visualizer-mount hidden"></div>
+
+      <details class="how-it-works">
+        <summary>How this works (3-turn Socratic flow)</summary>
+        <div class="how-body">
+          <ul>
+            <li><strong>Up to 3 learner turns:</strong> Every submission (including blank or off-topic messages) counts as 1 turn.</li>
+            <li><strong>Up to 2 progressive hints:</strong> Hints guide your next step without leaking the answer.</li>
+            <li><strong>At most 1 clarifying question:</strong> On Turn 1, the tutor may ask one neutral question without lowering your level.</li>
+            <li><strong>Understanding levels:</strong> <em>Demonstrated Understanding</em> (correct with 0 hints), <em>Developing</em> (correct after hints), <em>Getting Started</em> (worked solution revealed).</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <!-- Right column stack: progress, banners, tutor panel, summary -->
+    <div class="tutor-column">
+      <!-- 3D Progress Strip (R4, S1, S7) -->
+      <section class="glass-card progress-card" aria-labelledby="progress-heading">
+      <h2 id="progress-heading" class="visually-hidden">Run Progress</h2>
+      <p id="progress-text" class="progress-text">
+        Turn 0 of 3 · Hints 0 of 2 · Clarification available
+      </p>
+      <div class="progress-pips" aria-hidden="true">
+        <div class="pip-group">
+          <span class="pip-label">Turns</span>
+          <span id="turn-pip-1" class="pip pip-disc"><span>1</span></span>
+          <span id="turn-pip-2" class="pip pip-disc"><span>2</span></span>
+          <span id="turn-pip-3" class="pip pip-disc"><span>3</span></span>
+        </div>
+        <div class="pip-group">
+          <span class="pip-label">Hints</span>
+          <span id="hint-pip-1" class="pip pip-orb"><span>H1</span></span>
+          <span id="hint-pip-2" class="pip pip-orb"><span>H2</span></span>
+        </div>
+        <div class="pip-group">
+          <span class="pip-label">Clarify</span>
+          <span id="clarify-pip" class="pip pip-token"><span>C</span></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Fallback & error status banners -->
+    <div id="fallback-banner" class="banner banner-warning hidden" role="status" aria-live="polite">
+      <span class="banner-dot" aria-hidden="true"></span>
+      <span>AI tutor temporarily unavailable: rule-based fallback</span>
+    </div>
+
+    <div id="error-banner" class="banner banner-error hidden" role="alert">
+      <p id="error-message" class="error-text"></p>
+      <button type="button" id="retry-btn" class="btn btn-secondary btn-pill btn-sm">Retry</button>
+    </div>
+
+    <!-- Floating glass tutor panel (dialogue + composer) -->
+    <section id="tutor-panel" class="glass-card tutor-panel" aria-labelledby="log-heading">
+      <div class="panel-top">
+        <h2 id="log-heading">Tutoring Dialogue</h2>
+        <div id="thinking-indicator" class="thinking-pill hidden" aria-hidden="true">
+          <span class="thinking-orb"></span>
+          <span>Tutor is thinking…</span>
+        </div>
+      </div>
+
+      <div id="conversation-log" class="conversation-log" role="log" aria-live="polite" aria-relevant="additions">
+        <!-- Messages appended via textContent -->
+      </div>
+
+      <div id="composer-section" class="composer-section">
+        <form id="turn-form" novalidate>
+          <label for="learner-input" class="input-label">
+            Your Explanation <span class="label-hint">(Ctrl+Enter to submit)</span>
+          </label>
+          <textarea
+            id="learner-input"
+            name="message"
+            rows="4"
+            maxlength="1500"
+            placeholder="Example: Start with low = 0, high = 8, compute mid = 4..."
+          ></textarea>
+          <div class="composer-meta">
+            <p class="helper-note">Note: Empty submissions still consume 1 turn.</p>
+            <p id="char-count" class="char-count">0 / 1500</p>
+          </div>
+
+          <div class="action-row">
+            <button type="submit" id="submit-btn" class="btn btn-primary btn-pill magnetic-btn">
+              Submit Explanation
+            </button>
+            <button type="button" id="show-solution-btn" class="btn btn-secondary btn-pill magnetic-btn">
+              Show Solution
+            </button>
+          </div>
+
+          <!-- Inline non-blocking confirm for Show Solution (R5, S7) -->
+          <div id="solution-confirm" class="confirm-bar hidden" role="region" aria-label="Confirm showing solution">
+            <p class="confirm-text">
+              Reveal the worked solution now? This uses the current turn and ends the run.
+            </p>
+            <div class="confirm-actions">
+              <button type="button" id="confirm-solution-btn" class="btn btn-danger btn-pill btn-sm">
+                Confirm Reveal
+              </button>
+              <button type="button" id="cancel-solution-btn" class="btn btn-secondary btn-pill btn-sm">
+                Keep Trying
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Dramatic completion summary card (R5, R6, R7, S7) -->
+    <section id="summary-section" class="glass-card summary-card hidden" aria-labelledby="summary-heading">
+      <h2 id="summary-heading" tabindex="-1">Run Complete</h2>
+
+      <div id="level-badge" class="level-badge">
+        <span id="level-icon" class="level-icon" aria-hidden="true"></span>
+        <span id="level-text" class="level-text"></span>
+      </div>
+
+      <div class="summary-grid">
+        <div class="summary-block">
+          <h3>Why this level</h3>
+          <p id="summary-reason"></p>
+        </div>
+
+        <div class="summary-block next-step-block">
+          <h3>Your next step</h3>
+          <p id="summary-next-step"></p>
+        </div>
+      </div>
+
+      <div id="solution-block" class="summary-block solution-block hidden">
+        <h3>Worked Reference Solution</h3>
+        <p id="solution-explanation"></p>
+        <div class="table-wrap">
+          <table class="trace-table">
+            <thead>
+              <tr>
+                <th scope="col">Step</th>
+                <th scope="col">low</th>
+                <th scope="col">high</th>
+                <th scope="col">mid</th>
+                <th scope="col">array[mid]</th>
+                <th scope="col">Comparison &amp; Update</th>
+              </tr>
+            </thead>
+            <tbody id="solution-steps-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="summary-actions">
+        <button type="button" id="summary-new-run-btn" class="btn btn-primary btn-pill magnetic-btn">
+          Start New Run
+        </button>
+      </div>
+    </section>
+    </div>
+  </main>
+
+  <footer class="site-footer container">
+    <p>Stateless session · No personal data stored · Grounded in the Binary Search Concept Card</p>
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
