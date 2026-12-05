@@ -67,12 +67,27 @@ function serveStatic(req, res) {
   const relative = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
   const resolved = path.resolve(PUBLIC_DIR, relative);
 
-  if (!resolved.startsWith(PUBLIC_DIR + path.sep) && resolved !== path.join(PUBLIC_DIR, 'index.html')) {
+  if (
+    path.basename(resolved).startsWith('.') ||
+    (!resolved.startsWith(PUBLIC_DIR + path.sep) && resolved !== path.join(PUBLIC_DIR, 'index.html'))
+  ) {
     sendJson(res, 403, { error: 'Forbidden', code: 'FORBIDDEN' });
     return;
   }
 
-  if (!fs.existsSync(resolved) || fs.statSync(resolved).isDirectory()) {
+  if (!fs.existsSync(resolved)) {
+    sendJson(res, 404, { error: 'Not found', code: 'NOT_FOUND' });
+    return;
+  }
+
+  const realPublic = fs.realpathSync(PUBLIC_DIR);
+  const realTarget = fs.realpathSync(resolved);
+  if (!realTarget.startsWith(realPublic + path.sep) && realTarget !== path.join(realPublic, 'index.html')) {
+    sendJson(res, 403, { error: 'Forbidden', code: 'FORBIDDEN' });
+    return;
+  }
+
+  if (fs.statSync(realTarget).isDirectory()) {
     sendJson(res, 404, { error: 'Not found', code: 'NOT_FOUND' });
     return;
   }

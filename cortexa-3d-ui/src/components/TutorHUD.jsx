@@ -1,38 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
-
-function badgeStyleForKind(kind, hintsUsed) {
-  if (kind === 'hint') {
-    return {
-      label: hintsUsed <= 1 ? 'Hint 1' : 'Hint 2',
-      cls: 'bg-indigo-50 text-indigo-800 border-indigo-300'
-    };
-  }
-  if (kind === 'clarify') {
-    return {
-      label: 'Clarifying question',
-      cls: 'bg-amber-50 text-amber-800 border-amber-300'
-    };
-  }
-  if (kind === 'redirect') {
-    return {
-      label: 'Redirect',
-      cls: 'bg-rose-50 text-rose-800 border-rose-300'
-    };
-  }
-  if (kind === 'reveal') {
-    return {
-      label: 'Solution',
-      cls: 'bg-emerald-50 text-emerald-800 border-emerald-300'
-    };
-  }
-  if (kind === 'summary') {
-    return {
-      label: 'Summary',
-      cls: 'bg-emerald-50 text-emerald-800 border-emerald-300'
-    };
-  }
-  return null;
-}
+import React, { useEffect, useState } from 'react';
+import { useVoiceDictation } from '../hooks/useVoiceDictation';
+import TutorMessageList from './TutorMessageList';
 
 /**
  * Light-themed Socratic Tutor HUD supporting multiple CS/DSA topics, Voice Readout (TTS),
@@ -64,84 +32,22 @@ export default function TutorHUD({
 }) {
   const [draft, setDraft] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [listening, setListening] = useState(false);
-  const [voiceNote, setVoiceNote] = useState('');
-  const recognitionRef = useRef(null);
   const locked = loading || status === 'completed';
 
-  const hasRecognition =
-    typeof window !== 'undefined' &&
-    Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+  const { listening, voiceNote, toggleDictation, stopDictation } = useVoiceDictation((transcript) => {
+    setDraft((prev) => `${prev ? `${prev} ` : ''}${transcript}`.slice(0, 1500));
+  });
 
   useEffect(() => {
     setDraft('');
     setConfirmOpen(false);
-  }, [topic?.id]);
-
-  useEffect(() => {
-    return () => {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.stop();
-        } catch {
-          // ignore
-        }
-      }
-    };
-  }, []);
-
-  const toggleVoiceDictation = () => {
-    if (!hasRecognition) {
-      setVoiceNote('Voice dictation is unavailable in this browser; try Voice Readout or type your steps.');
-      return;
-    }
-
-    if (listening && recognitionRef.current) {
-      recognitionRef.current.stop();
-      setListening(false);
-      return;
-    }
-
-    try {
-      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-      const rec = new SpeechRec();
-      rec.lang = 'en-US';
-      rec.interimResults = false;
-      rec.maxAlternatives = 1;
-      rec.onresult = (event) => {
-        const transcript = event.results?.[0]?.[0]?.transcript || '';
-        if (transcript) {
-          setDraft((prev) => `${prev ? `${prev} ` : ''}${transcript}`.slice(0, 1500));
-        }
-      };
-      rec.onerror = () => {
-        setListening(false);
-        setVoiceNote('Microphone unavailable or permission denied.');
-      };
-      rec.onend = () => {
-        setListening(false);
-      };
-      recognitionRef.current = rec;
-      setVoiceNote('');
-      setListening(true);
-      rec.start();
-    } catch {
-      setListening(false);
-      setVoiceNote('Could not start voice dictation.');
-    }
-  };
+    stopDictation();
+  }, [topic?.id, stopDictation]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (locked) return;
-    if (listening && recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch {
-        // ignore
-      }
-      setListening(false);
-    }
+    stopDictation();
     onSubmitTurn(draft);
     setDraft('');
   };
@@ -200,129 +106,55 @@ export default function TutorHUD({
       </div>
 
       {launchedHighlight && (
-        <div
-          role="status"
-          className="rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-1.5 font-mono text-[11px] font-bold text-indigo-900"
-        >
+        <div role="status" className="rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-1.5 font-mono text-[11px] font-bold text-indigo-900">
           ⚡ Live Tutor Ready ({topic.name}) — explain your reasoning below or use Voice Input.
         </div>
       )}
 
       {fallback && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900"
-        >
+        <div role="status" aria-live="polite" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
           AI tutor temporarily unavailable: rule-based fallback
         </div>
       )}
 
       {error && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-900"
-        >
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-900">
           <span>{error}</span>
-          <button
-            type="button"
-            onClick={onRetry}
-            className="min-h-[36px] cursor-pointer rounded-full border border-rose-300 bg-white px-3 py-1 text-xs font-semibold text-rose-800 hover:bg-rose-100"
-          >
+          <button type="button" onClick={onRetry} className="min-h-[36px] cursor-pointer rounded-full border border-rose-300 bg-white px-3 py-1 text-xs font-semibold text-rose-800 hover:bg-rose-100">
             Retry
           </button>
         </div>
       )}
 
-      <div
-        role="log"
-        aria-live="polite"
-        className="flex max-h-[300px] min-h-[180px] flex-1 flex-col gap-2.5 overflow-y-auto pr-1 lg:max-h-[430px]"
-      >
-        {messages.map((msg, idx) => {
-          const badge = msg.sender === 'tutor' ? badgeStyleForKind(msg.kind, publicState.hintsUsed) : null;
-          return (
-            <article
-              key={idx}
-              className={`rounded-2xl border px-3.5 py-2.5 text-sm leading-relaxed shadow-sm ${
-                msg.sender === 'learner'
-                  ? 'ml-6 border-indigo-200 bg-gradient-to-br from-indigo-50 to-cyan-50 text-slate-900'
-                  : 'mr-4 border-slate-200 bg-white text-slate-800'
-              }`}
-            >
-              <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    {msg.sender === 'learner' ? 'You' : 'Cortexa Tutor'}
-                  </span>
-                  {badge && (
-                    <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badge.cls}`}>
-                      {badge.label}
-                    </span>
-                  )}
-                </div>
-                {msg.sender === 'tutor' && speechSupported && (
-                  <button
-                    type="button"
-                    onClick={() => onSpeakText(msg.text)}
-                    aria-label="Read tutor message aloud"
-                    className="cursor-pointer rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-indigo-700 hover:bg-indigo-50"
-                  >
-                    🔊 Read
-                  </button>
-                )}
-              </div>
-              <p className="whitespace-pre-wrap break-words">{msg.text}</p>
-            </article>
-          );
-        })}
-      </div>
+      <TutorMessageList
+        messages={messages}
+        hintsUsed={publicState.hintsUsed}
+        speechSupported={speechSupported}
+        onSpeakText={onSpeakText}
+      />
 
       {status === 'completed' && summary ? (
-        <section
-          aria-label="Run Summary"
-          className="flex flex-col gap-2.5 rounded-2xl border border-emerald-300 bg-white p-4 shadow-sm"
-        >
+        <section aria-label="Run Summary" className="flex flex-col gap-2.5 rounded-2xl border border-emerald-300 bg-white p-4 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="rounded-full border border-indigo-300 bg-indigo-50 px-3 py-1 font-display text-sm font-bold text-indigo-900">
               {summary.label}
             </span>
-            <button
-              type="button"
-              onClick={onNewRun}
-              className="btn-gradient-primary min-h-[40px] cursor-pointer rounded-full px-4 py-1.5 font-display text-xs font-bold shadow-md transition"
-            >
+            <button type="button" onClick={onNewRun} className="btn-gradient-primary min-h-[40px] cursor-pointer rounded-full px-4 py-1.5 font-display text-xs font-bold shadow-md transition">
               Start New Run
             </button>
           </div>
-          <p className="text-xs text-slate-700">
-            <strong className="text-slate-900">Why this level:</strong> {summary.reason}
-          </p>
-          <p className="text-xs font-medium text-indigo-900">
-            <strong className="text-slate-900">Next step:</strong> {summary.nextStep}
-          </p>
+          <p className="text-xs text-slate-700"><strong className="text-slate-900">Why this level:</strong> {summary.reason}</p>
+          <p className="text-xs font-medium text-indigo-900"><strong className="text-slate-900">Next step:</strong> {summary.nextStep}</p>
 
           {traceSteps && traceSteps.length > 0 && (
             <div className="mt-1 rounded-xl border border-indigo-100 bg-indigo-50/70 p-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold text-emerald-800">
-                  3D Trace Playback (Step {traceIdx + 1}/{traceSteps.length})
-                </span>
+                <span className="text-xs font-bold text-emerald-800">3D Trace Playback (Step {traceIdx + 1}/{traceSteps.length})</span>
                 <div className="flex gap-1.5">
-                  <button
-                    type="button"
-                    disabled={traceIdx === 0}
-                    onClick={() => onSetTraceIdx(Math.max(0, traceIdx - 1))}
-                    className="min-h-[34px] cursor-pointer rounded-full border border-indigo-200 bg-white px-3 text-xs font-semibold text-slate-800 disabled:opacity-40"
-                  >
+                  <button type="button" disabled={traceIdx === 0} onClick={() => onSetTraceIdx(Math.max(0, traceIdx - 1))} className="min-h-[34px] cursor-pointer rounded-full border border-indigo-200 bg-white px-3 text-xs font-semibold text-slate-800 disabled:opacity-40">
                     Prev
                   </button>
-                  <button
-                    type="button"
-                    disabled={traceIdx >= traceSteps.length - 1}
-                    onClick={() => onSetTraceIdx(Math.min(traceSteps.length - 1, traceIdx + 1))}
-                    className="min-h-[34px] cursor-pointer rounded-full border border-indigo-200 bg-white px-3 text-xs font-semibold text-slate-800 disabled:opacity-40"
-                  >
+                  <button type="button" disabled={traceIdx >= traceSteps.length - 1} onClick={() => onSetTraceIdx(Math.min(traceSteps.length - 1, traceIdx + 1))} className="min-h-[34px] cursor-pointer rounded-full border border-indigo-200 bg-white px-3 text-xs font-semibold text-slate-800 disabled:opacity-40">
                     Next
                   </button>
                 </div>
@@ -363,24 +195,17 @@ export default function TutorHUD({
             placeholder={topic.placeholder}
             className="w-full resize-none rounded-2xl border border-indigo-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 shadow-inner focus:border-indigo-500 focus:outline-none disabled:opacity-50"
           />
-          {voiceNote && (
-            <p className="text-[11px] font-medium text-amber-800" role="status">
-              {voiceNote}
-            </p>
-          )}
+          {voiceNote && <p className="text-[11px] font-medium text-amber-800" role="status">{voiceNote}</p>}
+
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-2">
-              <button
-                type="submit"
-                disabled={locked}
-                className="btn-gradient-primary min-h-[44px] cursor-pointer rounded-full px-5 py-2 font-display text-xs font-bold uppercase tracking-wider shadow-md transition disabled:opacity-50"
-              >
+              <button type="submit" disabled={locked} className="btn-gradient-primary min-h-[44px] cursor-pointer rounded-full px-5 py-2 font-display text-xs font-bold uppercase tracking-wider shadow-md transition disabled:opacity-50">
                 {loading ? 'Evaluating…' : 'Submit Explanation'}
               </button>
               <button
                 type="button"
                 disabled={locked}
-                onClick={toggleVoiceDictation}
+                onClick={toggleDictation}
                 aria-pressed={listening}
                 className={`min-h-[44px] cursor-pointer rounded-full border px-4 py-2 text-xs font-semibold transition disabled:opacity-50 ${
                   listening
@@ -390,12 +215,7 @@ export default function TutorHUD({
               >
                 {listening ? 'Stop Mic' : '🎙️ Voice Input'}
               </button>
-              <button
-                type="button"
-                disabled={locked}
-                onClick={() => setConfirmOpen(true)}
-                className="min-h-[44px] cursor-pointer rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
-              >
+              <button type="button" disabled={locked} onClick={() => setConfirmOpen(true)} className="min-h-[44px] cursor-pointer rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50">
                 Show Solution
               </button>
             </div>
@@ -403,11 +223,7 @@ export default function TutorHUD({
           </div>
 
           {confirmOpen && (
-            <div
-              role="region"
-              aria-label="Confirm reveal solution"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900"
-            >
+            <div role="region" aria-label="Confirm reveal solution" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
               <span>Reveal worked solution and end run?</span>
               <div className="flex gap-2">
                 <button
@@ -420,11 +236,7 @@ export default function TutorHUD({
                 >
                   Confirm
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmOpen(false)}
-                  className="min-h-[36px] cursor-pointer rounded-full border border-slate-300 bg-white px-3 font-semibold text-slate-800"
-                >
+                <button type="button" onClick={() => setConfirmOpen(false)} className="min-h-[36px] cursor-pointer rounded-full border border-slate-300 bg-white px-3 font-semibold text-slate-800">
                   Cancel
                 </button>
               </div>

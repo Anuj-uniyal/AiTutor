@@ -13,12 +13,18 @@ import { createGeminiProvider } from '../ai/provider.js';
 import { evaluateTurnWithGuards } from '../ai/guards.js';
 
 export const MAX_BODY_BYTES = 4096;
+const MAX_RATE_BUCKETS = 2000;
 
 export const SECURITY_HEADERS = Object.freeze({
   'Content-Security-Policy':
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+  'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
   'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'no-referrer'
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy': 'camera=(), geolocation=(), payment=(), usb=(), microphone=(self)',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin'
 });
 
 const RATE_WINDOW_MS = 60_000;
@@ -39,9 +45,17 @@ export function resetRateLimiter() {
  * @returns {boolean} true if allowed, false if rate-limited
  */
 export function checkRateLimit(ip, nowMs = Date.now()) {
-  const key = String(ip || 'unknown');
+  const key = String(ip || 'unknown').slice(0, 64);
   const entry = rateBuckets.get(key);
   if (!entry || nowMs - entry.windowStart >= RATE_WINDOW_MS) {
+    if (!entry && rateBuckets.size >= MAX_RATE_BUCKETS) {
+      for (const [bucketKey, val] of rateBuckets.entries()) {
+        if (nowMs - val.windowStart >= RATE_WINDOW_MS || rateBuckets.size >= MAX_RATE_BUCKETS) {
+          rateBuckets.delete(bucketKey);
+        }
+        if (rateBuckets.size < MAX_RATE_BUCKETS) break;
+      }
+    }
     rateBuckets.set(key, { windowStart: nowMs, count: 1 });
     return true;
   }
@@ -53,16 +67,18 @@ export function checkRateLimit(ip, nowMs = Date.now()) {
 }
 
 /**
- * Extracts client IP address from Node/Vercel request headers.
+ * Extracts and sanitizes client IP address from Node/Vercel request headers.
  * @param {import('node:http').IncomingMessage & { ip?: string }} req
  * @returns {string}
  */
 export function getClientIp(req) {
   const forwarded = req.headers?.['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.trim()) {
-    return forwarded.split(',')[0].trim();
-  }
-  return req.socket?.remoteAddress || req.ip || 'local';
+  const raw =
+    typeof forwarded === 'string' && forwarded.trim()
+      ? forwarded.split(',')[0].trim()
+      : req.socket?.remoteAddress || req.ip || 'local';
+  const cleaned = String(raw).replace(/[^0-9a-fA-F.:]/g, '').slice(0, 64);
+  return cleaned || 'local';
 }
 
 /**

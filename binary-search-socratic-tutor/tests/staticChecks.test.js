@@ -70,13 +70,20 @@ describe('staticChecks', () => {
     assert.equal(/<style\b/i.test(html), false, 'Inline <style> not allowed');
   });
 
-  it('enforces strict CSP in vercel.json and src/api/pipeline.js', () => {
+  it('enforces strict CSP and OWASP security headers in vercel.json and src/api/pipeline.js', () => {
     const vercel = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'vercel.json'), 'utf8'));
-    const cspHeader = vercel.headers[0].headers.find((h) => h.key === 'Content-Security-Policy');
+    const headers = vercel.headers[0].headers;
+    const findHeader = (name) => headers.find((h) => h.key === name);
+    const cspHeader = findHeader('Content-Security-Policy');
     assert.ok(cspHeader);
     assert.match(cspHeader.value, /default-src 'self'/);
     assert.match(cspHeader.value, /script-src 'self'/);
     assert.match(cspHeader.value, /style-src 'self'/);
+    assert.equal(findHeader('X-Frame-Options')?.value, 'DENY');
+    assert.equal(findHeader('X-Content-Type-Options')?.value, 'nosniff');
+    assert.equal(findHeader('Referrer-Policy')?.value, 'no-referrer');
+    assert.ok(findHeader('Strict-Transport-Security'));
+    assert.ok(findHeader('Permissions-Policy'));
   });
 
   it('includes vendored Three.js and GSAP ES modules with license files and vendor README', () => {
